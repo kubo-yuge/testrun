@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数式グラフ描画ツール（スマホ標準キーボード版）</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fb;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        /* スマホ向けに入力窓を少し大きく */
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            font-size: 18px; /* 16px未満だとiOSで自動ズームされるのを防ぐため大きめに設定 */
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #3498db;
+        }
+
+        button.draw-btn {
+            padding: 12px 24px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        button.draw-btn:hover {
+            background-color: #2980b9;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            margin-bottom: 20px;
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 5px;
+            display: none;
+        }
+
+        .hint-text {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>数式グラフデモ</h1>
+
+<div class="container">
+    <div class="hint-text">※半角英数・記号のみ入力可能です（全角は自動変換されます）</div>
+    <div class="input-container">
+        <input type="text" id="formula-input" placeholder="例: x^2 - 4" 
+               inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="off">
+        <button class="draw-btn" id="graph-draw-btn">描画</button>
+    </div>
+    <div class="error-message" id="error-msg">数式が正しくありません。</div>
+
+    <div class="canvas-container">
+        <canvas id="graphCanvas"></canvas>
+    </div>
+</div>
+
+<script>
+    const formulaInput = document.getElementById('formula-input');
+    const drawBtn = document.getElementById('graph-draw-btn');
+    const errorMsg = document.getElementById('error-msg');
+    const ctx = document.getElementById('graphCanvas').getContext('2d');
+    let chart = null;
+
+    // --- スマホの日本語入力（全角）を強制的に半角にする処理 ---
+    formulaInput.addEventListener('input', function() {
+        let val = this.value;
+        
+        // 1. 全角の英数字・記号を半角に変換 (ASCIIコードのシフト)
+        val = val.replace(/[！-～]/g, function(s) {
+            return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+        });
+        
+        // 2. 全角スペースを半角スペースに変換
+        val = val.replace(/　/g, ' ');
+
+        // 3. 半角英数・記号・スペース以外の文字（ひらがな、漢字など）を削除
+        // \x20-\x7E は標準的な半角文字（スペースから~まで）の範囲
+        val = val.replace(/[^\x20-\x7E]/g, '');
+
+        this.value = val;
+    });
+
+    // キーボードの「Enter (確定/開く)」を押した時にも描画する
+    formulaInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault(); // フォーム送信などを防ぐ
+            drawGraph();
+            formulaInput.blur(); // キーボードを閉じる
+        }
+    });
+
+    // --- 数式解析とグラフ描画 ---
+    function drawGraph() {
+        const expressionText = formulaInput.value.trim();
+        if (!expressionText) return;
+
+        try {
+            const expr = math.compile(expressionText);
+            const xValues = [];
+            const yValues = [];
+            
+            for (let x = -10; x <= 10; x += 0.2) {
+                const roundedX = Math.round(x * 10) / 10;
+                try {
+                    const y = expr.evaluate({ x: roundedX });
+                    if (typeof y === 'number' && isFinite(y)) {
+                        xValues.push(roundedX);
+                        yValues.push(y);
+                    }
+                } catch (e) {
+                    // エラーになる座標は無視
+                }
+            }
+
+            if (xValues.length === 0) throw new Error("描画可能なデータがありません");
+
+            errorMsg.style.display = 'none';
+
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: xValues,
+                    datasets: [{
+                        label: `y = ${expressionText}`,
+                        data: yValues,
+                        borderColor: '#3498db',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'center',
+                            min: -10,
+                            max: 10,
+                            title: { display: true, text: 'x' }
+                        },
+                        y: {
+                            position: 'center',
+                            min: -10,
+                            max: 10,
+                            title: { display: true, text: 'y' }
+                        }
+                    }
+                }
+            });
+
+        } catch (error) {
+            errorMsg.style.display = 'block';
+            console.error(error);
+        }
+    }
+
+    // 描画ボタンをクリックしたとき
+    drawBtn.addEventListener('click', drawGraph);
+
+    // 初期状態として y = x^2 を描画
+    formulaInput.value = "x^2";
+    drawGraph();
+</script>
+
+</body>
+</html>
