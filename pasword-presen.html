@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>パスワード窓 キー取得実験</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    input[type="password"] {
+      font-size: 18px;
+      padding: 10px;
+      width: 100%;
+      box-sizing: border-box;
+      border: 2px solid #007BFF;
+      border-radius: 4px;
+      margin-top: 5px;
+    }
+    .monitor-area {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: #e9ecef;
+      border-radius: 4px;
+      border-left: 5px solid #28a745;
+    }
+    .raw-text {
+      font-size: 24px;
+      font-weight: bold;
+      color: #28a745;
+      word-break: break-all;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>パスワード窓 実験フォーム</h2>
+  <p style="font-size: 13px; color: #666;">
+    スマホでタップしたとき、英語キーボードが優先されるかテストします。
+  </p>
+
+  <label style="font-weight: bold;">入力窓（type="password"）：</label>
+  <input 
+    id="testPasswordInput" 
+    type="password" 
+    placeholder="ここに文字を打ってください"
+    autocomplete="off"
+  >
+
+  <div class="monitor-area">
+    <label style="font-size: 13px; color: #495057; font-weight: bold;">【裏側で取得した生のテキスト】</label>
+    <div id="rawTextMonitor" class="raw-text">（まだ入力されていません）</div>
+  </div>
+</div>
+
+<script type="text/javascript">
+  document.addEventListener('DOMContentLoaded', function() {
+    var passwordInput = document.getElementById('testPasswordInput');
+    var rawTextMonitor = document.getElementById('rawTextMonitor');
+
+    passwordInput.addEventListener('input', function() {
+      // 1. パスワード窓から「生の入力文字」をそのままリアルタイム取得
+      var currentText = this.value;
+
+      // 2. 念のため半角英数・記号以外（日本語など）を即座に排除する安全装置
+      var filteredText = currentText.replace(/[^\x20-\x7E]/g, '');
+      
+      // もし日本語などが混ざって文字が書き換わったら、入力窓側にも反映させる
+      if (currentText !== filteredText) {
+        this.value = filteredText;
+      }
+
+      // 3. 取得した生の文字を下のモニター領域に表示
+      if (filteredText === '') {
+        rawTextMonitor.innerText = '（空っぽです）';
+        rawTextMonitor.style.color = '#aaa';
+      } else {
+        rawTextMonitor.innerText = filteredText; // 黒丸ではなく、生の文字がそのまま出ます
+        rawTextMonitor.style.color = '#28a745';
+      }
+    });
+  });
+</script>
+
+</body>
+</html>
