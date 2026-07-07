@@ -3,79 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>パスワード窓 キー取得・表示切り替え実験</title>
+  <title>パスワード窓 完全切り替え実験</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 20px;
-      background-color: #f5f5f5;
-    }
-    .card {
-      background: white;
-      padding: 20px;
-      border-radius: 8px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-      max-width: 500px;
-      margin: 0 auto;
-    }
-    /* 入力窓とボタンを横並びにするためのスタイル */
-    .input-group {
-      display: flex;
-      gap: 10px;
-      margin-top: 5px;
-    }
-    input[type="password"], input[type="text"] {
-      font-size: 18px;
-      padding: 10px;
-      width: 100%;
-      box-sizing: border-box;
-      border: 2px solid #007BFF;
-      border-radius: 4px;
-    }
-    button {
-      padding: 0 15px;
-      font-size: 16px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      background-color: #e9ecef;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    button:hover {
-      background-color: #d3d9df;
-    }
-    .monitor-area {
-      margin-top: 20px;
-      padding: 15px;
-      background-color: #e9ecef;
-      border-radius: 4px;
-      border-left: 5px solid #28a745;
-    }
-    .raw-text {
-      font-size: 24px;
-      font-weight: bold;
-      color: #28a745;
-      word-break: break-all;
-      margin-top: 5px;
-    }
+    body { font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5; }
+    .card { background: white; padding: 20px; border-radius: 8px; max-width: 500px; margin: 0 auto; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .input-group { display: flex; gap: 10px; margin-top: 5px; }
+    input { font-size: 18px; padding: 10px; width: 100%; box-sizing: border-box; border: 2px solid #007BFF; border-radius: 4px; }
+    button { padding: 0 15px; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; background-color: #e9ecef; cursor: pointer; white-space: nowrap; }
+    button:hover { background-color: #d3d9df; }
+    .monitor-area { margin-top: 20px; padding: 15px; background-color: #e9ecef; border-radius: 4px; border-left: 5px solid #28a745; }
+    .raw-text { font-size: 24px; font-weight: bold; color: #28a745; word-break: break-all; margin-top: 5px; }
   </style>
 </head>
 <body>
 
 <div class="card">
-  <h2>パスワード窓 実験フォーム</h2>
+  <h2>パスワード窓 完全切り替え実験</h2>
   <p style="font-size: 13px; color: #666;">
-    「表示」ボタンを押すと、黒丸が通常の文字に切り替わります。
+    「表示」ボタンを押すと、黒丸が文字になり、<b>日本語も入力できる通常モード</b>に切り替わります。
   </p>
 
   <label style="font-weight: bold;">入力窓：</label>
   <div class="input-group">
-    <input 
-      id="testPasswordInput" 
-      type="password" 
-      placeholder="ここに文字を打ってください"
-      autocomplete="off"
-    >
+    <input id="testPasswordInput" type="password" placeholder="文字を打ってください" autocomplete="off">
     <button id="toggleVisibilityBtn" type="button">表示</button>
   </div>
 
@@ -89,37 +39,55 @@
   document.addEventListener('DOMContentLoaded', function() {
     var passwordInput = document.getElementById('testPasswordInput');
     var rawTextMonitor = document.getElementById('rawTextMonitor');
-    var toggleBtn = document.getElementById('toggleVisibilityBtn'); // ボタンを取得
+    var toggleBtn = document.getElementById('toggleVisibilityBtn');
 
-    // ▼▼ ボタンを押したときの処理を追加 ▼▼
+    // ★追加：現在が「通常モード（フィルターなし）」かどうかを記憶するスイッチ
+    var isNormalMode = false; 
+
+    // ▼▼ ボタンを押したときの処理 ▼▼
     toggleBtn.addEventListener('click', function() {
-      // もし現在のタイプが password なら text に変える
       if (passwordInput.type === 'password') {
         passwordInput.type = 'text';
-        toggleBtn.innerText = '隠す'; // ボタンの文字も変更
-      } 
-      // そうでなければ（textなら） password に戻す
-      else {
+        toggleBtn.innerText = '隠す（制限ON）';
+        isNormalMode = true; // フィルターをオフにする！
+      } else {
         passwordInput.type = 'password';
-        toggleBtn.innerText = '表示';
+        toggleBtn.innerText = '表示（制限解除）';
+        isNormalMode = false; // フィルターをオンに戻す！
+        
+        // 隠すモードに戻る際、すでに入力されていた日本語を掃除する
+        var cleanText = passwordInput.value.replace(/[^\x20-\x7E]/g, '');
+        passwordInput.value = cleanText;
+        updateMonitor(cleanText);
       }
     });
 
-    // ▼▼ 入力時の処理（昨日と同じ） ▼▼
-    passwordInput.addEventListener('input', function() {
-      var currentText = this.value;
-      var filteredText = currentText.replace(/[^\x20-\x7E]/g, '');
-      
-      if (currentText !== filteredText) {
-        this.value = filteredText;
-      }
-
-      if (filteredText === '') {
+    // ▼▼ 画面下のモニターを更新する関数 ▼▼
+    function updateMonitor(text) {
+      if (text === '') {
         rawTextMonitor.innerText = '（空っぽです）';
         rawTextMonitor.style.color = '#aaa';
       } else {
-        rawTextMonitor.innerText = filteredText;
+        rawTextMonitor.innerText = text;
         rawTextMonitor.style.color = '#28a745';
+      }
+    }
+
+    // ▼▼ 入力時の処理 ▼▼
+    passwordInput.addEventListener('input', function() {
+      var currentText = this.value;
+
+      // 通常モード（表示中）なら、フィルターをかけずにそのまま受け入れる
+      if (isNormalMode) {
+        updateMonitor(currentText);
+      } 
+      // パスワードモード（隠蔽中）なら、今まで通り日本語を強制排除する
+      else {
+        var filteredText = currentText.replace(/[^\x20-\x7E]/g, '');
+        if (currentText !== filteredText) {
+          this.value = filteredText;
+        }
+        updateMonitor(filteredText);
       }
     });
   });
