@@ -1,0 +1,23 @@
+CindyJSなどのライブラリが自動で入力窓を生成している場合，
+HTMLに直接 <input> タグが書かれていないため、「CindyJSが入力窓を作った直後に、後から属性を書き換える」 という処理をHTMLの最後（</body> の直前など）に追加します。
+
+以下のJavaScriptコードを、HTMLファイルの末尾（</html> や </body> の直前）に追記します。
+
+```
+<script type="text/javascript">
+  // 画面の読み込みが完了した後に実行
+  window.addEventListener('load', function() {
+    // CindyJSが入力窓を生成するのを少し待つ（ここでは1秒=1000ミリ秒）
+    setTimeout(function() {
+      // 画面内のすべての input タグを取得
+      var inputs = document.querySelectorAll('input[type="text"]');
+      
+      // すべての入力窓に対して、半角数字キーボードを強制する設定を追加
+      inputs.forEach(function(input) {
+        input.setAttribute('inputmode', 'numeric');
+        input.setAttribute('pattern', '[0-9]*');
+      });
+    }, 1000);
+  });
+</script>
+```
